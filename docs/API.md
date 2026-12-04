@@ -33,6 +33,7 @@
 - 字符编码一律 UTF-8。
 - `POST /api/v1/recipes` 接受 `application/json` 或 `multipart/form-data`;其他 `Content-Type` → `415 unsupported_content_type`。
 - 请求体上限 60 MB(容纳 Base64 膨胀后的 40 MB 图片);超出 → `413 payload_too_large`。支持 `Content-Length` 与 `Transfer-Encoding: chunked`。
+- **请设置有意义的 `User-Agent`**(如 `my-recipe-bot/1.0`)。服务前面若有 CDN/WAF(如 Cloudflare 的浏览器完整性检查),常见脚本库的默认标识(Python 的 `Python-urllib/x.y` 等)可能在到达本服务前就被拦成 `403`——这种 403 的响应体不是本服务的 JSON(没有 `code` 字段),据此可区分。
 
 ### 1.4 响应格式
 
@@ -57,6 +58,7 @@
 | 400 | `invalid_request` | 其他参数错误(如 `source_ids` 不是数组) | 按本文修正 |
 | 401 | `unauthorized` | 令牌缺失或错误 | 检查令牌 |
 | 403 | `forbidden` | (管理 API)写操作缺 `X-Caipu` 头 | 加头 |
+| 403 | (非 JSON) | 被前置 CDN/WAF 拦截:路径不在 `/api/v1/` 下、方法不是 GET/POST,或请求标识被判为机器人 | 检查路径;设置自定义 `User-Agent` |
 | 404 | `not_found` | 路径或对象不存在 | — |
 | 413 | `payload_too_large` / `image_too_large` | 请求体 >60 MB / 图片 >40 MB | 不要缩放原图;确实过大请联系部署者 |
 | 415 | `unsupported_content_type` / `image_unsupported` | 请求类型不支持 / 图片不是 PNG、JPEG、WebP | 换格式 |
@@ -263,3 +265,4 @@ else:
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | 1.0.0 | 2026-12-03 | 首版:推送、补漏、ping、OpenAPI;错误码;管理 API |
+| 1.0.0(文档) | 2026-12-03 | 补充 User-Agent 要求与前置 WAF 的 403 说明(接口未变) |
