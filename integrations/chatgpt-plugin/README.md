@@ -11,7 +11,9 @@
 | ChatGPT **生成的图片**能否交给工具 | ✅ 能:按 `openai/fileParams` 传来 `{download_url, file_id, mime_type, file_name}`,`download_url` 无需凭据可直接下载 |
 | 是否原图 | ✅ 带 OpenAI C2PA 签名的原始 PNG(如 1086×1448);若模型又用代码加工出成品,则加工图不带签名(服务端据此只留最终成品,见 [API §3.3](../../docs/API.md)) |
 | 生成后能否自动保存 | ✅ 按项目指令,模型生成教程图后会自己调用 `save_recipe_image` |
-| 是否免确认 | ❌ 每次保存会按插件权限弹确认;如确认框提供「始终允许」可选它 |
+| 是否免确认 | ✅ 只有第一次使用弹确认,之后不再弹 |
+| 历史补录 | ✅ 在旧会话里说「补录」,模型逐张调用保存 |
+| 原始会话链接 | ❌ 工具调用的 `_meta` 只有 locale/organization/session/subject/userAgent/userLocation/timezone 等键,不含会话 id,模型也不知道当前会话网址 → `conversation_url` 暂无 |
 
 ## 接入步骤
 

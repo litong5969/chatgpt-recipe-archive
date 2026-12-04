@@ -213,7 +213,7 @@ ChatGPT 有时先生成一张图,再用代码裁切/补边成 3:4 成品。为�
 | `save_recipe_image` | `image` 声明为 `_meta["openai/fileParams"]`,ChatGPT 传 `{download_url, file_id, mime_type, file_name}`;服务下载原图后按 §2.1–§3 的同一套规则入库,`file_id` 作默认 `source_id`;其余参数同 §2.1 的菜谱字段。写操作,ChatGPT 会按插件权限弹确认 |
 | `probe_image_reference` | 诊断:只记录模型传来的图片引用,不入库 |
 
-**2026-12-03 实测(ChatGPT Plus,自定义 MCP 插件,在项目会话内)**:ChatGPT 生成的图片能经 `fileParams` 以下载链接交给工具,服务端无需凭据即可下载;收到的是带 C2PA 签名的原始 PNG(如 1086×1448)。按项目指令,模型会在生成教程图后**自动**调用工具;每次保存会按插件权限弹确认。工具调用的 `_meta` 键名记入 `data/mcp-calls.jsonl`,若含会话 id 会自动补 `conversation_url`。
+**2026-12-03 实测(ChatGPT Plus,自定义 MCP 插件,在项目会话内)**:ChatGPT 生成的图片能经 `fileParams` 以下载链接交给工具,服务端无需凭据即可下载;收到的是带 C2PA 签名的原始 PNG(如 1086×1448)。按项目指令,模型会在生成教程图后**自动**调用工具;只有首次使用弹确认。旧会话里说「补录」可补历史。工具调用的 `_meta` 键名记入 `data/mcp-calls.jsonl`(实测不含会话 id,故 `conversation_url` 暂无;若将来出现会自动补上)。
 
 接入与项目指令示例见 [integrations/chatgpt-plugin](../integrations/chatgpt-plugin/README.md)。
 
