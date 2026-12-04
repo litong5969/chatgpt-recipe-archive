@@ -150,7 +150,7 @@
 1. `source_id` 相同;
 2. 图片字节的 SHA-256 相同。
 
-所以**同一张图重推任意次都是安全的**。注意:同一 `source_id` 换了图片内容,也按重复处理(不会覆盖)——要发新版本请用新的 `source_id`。
+所以**同一张图重推任意次都是安全的**。重推时若带了 `conversation_url` 而原记录没有,会补上链接(响应带 `"linked": true`),已有链接不会被覆盖。注意:同一 `source_id` 换了图片内容,也按重复处理(不会覆盖)——要发新版本请用新的 `source_id`。
 
 ### 3.2 菜与版本
 
@@ -227,7 +227,7 @@ ChatGPT 有时先生成一张图,再用代码裁切/补边成 3:4 成品。为�
 | GET | `/api/dishes` | 全部菜(含各版本,版本带 `no`)与分类列表 |
 | GET | `/api/dishes/{id}` | 单道菜 |
 | PATCH | `/api/dishes/{id}` | `{name?, category?, favorite?}`;改名撞上已有菜名会合并,响应里的 `dish_id` 是合并后的 |
-| PATCH | `/api/versions/{id}` | `{version_note?, ingredients?, notes?}` |
+| PATCH | `/api/versions/{id}` | `{version_note?, ingredients?, notes?, conversation_url?}` |
 | DELETE | `/api/versions/{id}` | 删除版本(删文件、留墓碑);菜的最后一个版本删掉时菜一并删除 |
 | POST | `/api/versions/{id}/move` | `{dish_id}` 并入已有菜,或 `{new_name}` 拆成新菜(撞名则并入) |
 | POST | `/api/upload` | 手动上传,multipart,字段同 §2.1,`origin` 记为 `manual` |
@@ -293,4 +293,5 @@ else:
 |---|---|---|
 | 1.0.0 | 2026-12-03 | 首版:推送、补漏、ping、OpenAPI;错误码;管理 API |
 | 1.0.0(文档) | 2026-12-03 | 补充 User-Agent 要求与前置 WAF 的 403 说明(接口未变) |
+| 1.1.1 | 2026-12-03 | `duplicate` 时补缺失的 `conversation_url`(`linked: true`);管理 API 可改 `conversation_url` |
 | 1.1.0 | 2026-12-03 | MCP 端点(ChatGPT 插件);`provenance` 字段与「只存最终成品」规则;新增 `status: superseded`(兼容变更) |

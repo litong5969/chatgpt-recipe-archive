@@ -322,8 +322,15 @@ class Store:
                 self.db.execute("UPDATE dishes SET favorite=? WHERE id=?", (1 if favorite else 0, target))
             return target
 
+    def fill_conversation_url(self, version_id: int, url: str) -> bool:
+        """只在原记录没有会话链接时补上(不覆盖);返回是否补了。"""
+        with self.lock:
+            cur = self.db.execute("UPDATE versions SET conversation_url=? WHERE id=? AND conversation_url=''",
+                                  (url, version_id))
+            return cur.rowcount > 0
+
     def update_version(self, version_id: int, version_note: str | None = None, ingredients=None,
-                       notes: str | None = None) -> None:
+                       notes: str | None = None, conversation_url: str | None = None) -> None:
         with self.lock:
             if not self.db.execute("SELECT 1 FROM versions WHERE id=?", (version_id,)).fetchone():
                 raise KeyError(version_id)
@@ -334,6 +341,11 @@ class Store:
                                 (json.dumps(normalize_ingredients(ingredients), ensure_ascii=False), version_id))
             if notes is not None:
                 self.db.execute("UPDATE versions SET notes=? WHERE id=?", (notes.strip()[:4000], version_id))
+            if conversation_url is not None:
+                url = conversation_url.strip()[:500]
+                if url and not url.startswith(("https://", "http://")):
+                    raise ValueError("会话链接必须是 http(s) 链接")
+                self.db.execute("UPDATE versions SET conversation_url=? WHERE id=?", (url, version_id))
 
     def move_version(self, version_id: int, dish_id: int | None = None, new_name: str | None = None) -> int:
         """把版本挪到另一道菜(dish_id)或拆成新菜(new_name;撞名则并入)。返回目标 dish_id。"""

@@ -66,7 +66,12 @@ class Service:
             self.notifier.async_send("store", "电子菜谱:入库失败", repr(e)[:200])
             return 500, {"ok": False, "code": "store_failed", "error": "服务器入库失败,请稍后重试", "retry": True}
         if r["status"] != "created":
-            self.store.log("info", r["status"], f"{meta['dish_name']}:{'已存在' if r['status'] == 'duplicate' else '曾被删除'},跳过")
+            if r["status"] == "duplicate" and meta.get("conversation_url") and \
+                    self.store.fill_conversation_url(r["version_id"], meta["conversation_url"]):
+                r["linked"] = True
+                self.store.log("info", "linked", f"{meta['dish_name']}:已存在,补上会话链接")
+            else:
+                self.store.log("info", r["status"], f"{meta['dish_name']}:{'已存在' if r['status'] == 'duplicate' else '曾被删除'},跳过")
             return 200, {"ok": True, **r}
         replaced = self._pair_final(r["dish_id"], r["version_id"], provenance, w, h, meta["dish_name"])
         if replaced == "superseded":
@@ -388,8 +393,12 @@ def make_internal_handler(svc: Service):
                                             favorite=obj.get("favorite"))
                     return self.send_json(200, {"ok": True, "dish_id": did})
                 if (m := _VER.match(p)):
-                    store.update_version(int(m.group(1)), version_note=obj.get("version_note"),
-                                         ingredients=obj.get("ingredients"), notes=obj.get("notes"))
+                    try:
+                        store.update_version(int(m.group(1)), version_note=obj.get("version_note"),
+                                             ingredients=obj.get("ingredients"), notes=obj.get("notes"),
+                                             conversation_url=obj.get("conversation_url"))
+                    except ValueError as e:
+                        return self.send_json(400, {"ok": False, "code": "invalid_request", "error": str(e)})
                     return self.send_json(200, {"ok": True})
                 if p == "/api/settings":
                     if "notify_new" in obj:

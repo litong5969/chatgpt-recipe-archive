@@ -41,7 +41,7 @@ _META_FIELDS = {
                     "items": {"type": "object", "properties": {"name": {"type": "string"}, "amount": {"type": "string"}},
                               "required": ["name"]}},
     "version_note": {"type": "string", "description": "本版与其他版本的差别,如「鸡腿 900g / 少糖」"},
-    "conversation_url": {"type": "string", "description": "当前会话链接(如果知道)"},
+    "conversation_url": {"type": "string", "description": "本会话链接(chatgpt.com/c/… 或 /share/…);只有用户在会话里提供过才填。已保存过的图再次保存时会补上缺失的链接"},
     "notes": {"type": "string"},
 }
 
@@ -169,6 +169,8 @@ def call_tool(svc, name: str, args: dict, req_meta: dict | None = None) -> dict:
     rec(outcome)
     if not r.get("ok"):
         return _text(outcome, f"保存失败:{r.get('error')}", True)
+    if r.get("linked"):
+        return _text(outcome | {"linked": True}, f"已存在,已补上会话链接:{fields.get('dish_name', '')}")
     word = {"created": "已保存", "duplicate": "已存在,未重复保存", "deleted": "这张图之前被删除过,未再保存",
             "superseded": "已有这份教程的最终成品,原始生成图不再单独保存"}[r["status"]]
     return _text(outcome, f"{word}:{fields.get('dish_name', '')}"

@@ -198,3 +198,20 @@ def test_openai_file_id_refs(store):
     status, r = svc.ingest("application/json", body)
     assert status == 201 and seen == ["https://f.example/a"]
     assert store.missing(["file-abc"]) == []  # 未给 source_id 时用文件 id
+
+
+def test_duplicate_push_backfills_conversation_url(store):
+    svc = svc_for(store)
+    img = make_image(color=(9, 9, 9))
+    _, r = push_json(svc, img, dish_name="小鸡炖蘑菇", source_id="file_x")
+    s, r2 = push_json(svc, img, dish_name="小鸡炖蘑菇", source_id="file_x",
+                      conversation_url="https://chatgpt.com/share/abc")
+    assert s == 200 and r2["status"] == "duplicate" and r2["linked"] is True
+    v = store.dish(r["dish_id"])["versions"][0]
+    assert v["conversation_url"] == "https://chatgpt.com/share/abc"
+    s, r3 = push_json(svc, img, dish_name="小鸡炖蘑菇", source_id="file_x",
+                      conversation_url="https://chatgpt.com/c/other")
+    assert "linked" not in r3  # 不覆盖已有链接
+    assert store.dish(r["dish_id"])["versions"][0]["conversation_url"] == "https://chatgpt.com/share/abc"
+    store.update_version(v["id"], conversation_url="https://chatgpt.com/c/manual")
+    assert store.dish(r["dish_id"])["versions"][0]["conversation_url"] == "https://chatgpt.com/c/manual"

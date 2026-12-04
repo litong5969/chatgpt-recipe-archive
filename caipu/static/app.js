@@ -266,6 +266,7 @@ function editVersion(d, v) {
     { key: "ingredients", label: "食材及用量(每行一项,如:鸡腿 600g)", multiline: true,
       value: v.ingredients.map((i) => `${i.name} ${i.amount}`.trim()).join("\n") },
     { key: "notes", label: "备注", multiline: true, value: v.notes },
+    { key: "conversation_url", label: "原始会话链接(chatgpt.com/c/… 或分享链接)", value: v.conversation_url },
   ], async (vals) => {
     await api("PATCH", `/api/versions/${v.id}`, vals);
     await load();
