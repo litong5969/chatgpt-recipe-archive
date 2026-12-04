@@ -1,0 +1,446 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ChatGPT Recipe Archive — 推送接口",
+    "version": "1.0.0",
+    "description": "把一张菜谱教程图(原图)和它的菜谱字段推送到家庭电子菜谱。一次请求一张图。接口幂等:同一 source_id 或同一张图(字节相同)重复推送不会产生重复记录。完整规则见 docs/API.md。",
+    "license": {
+      "name": "MIT",
+      "identifier": "MIT"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://recipes-api.example.com",
+      "description": "接收口地址(服务会按实际访问地址改写)"
+    }
+  ],
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "paths": {
+    "/api/v1/recipes": {
+      "post": {
+        "operationId": "saveRecipe",
+        "summary": "保存一张菜谱教程图",
+        "description": "dish_name 只写菜名本身(如「红烧鸡腿」),版本差别写进 version_note;同名(规范化后)归为同一道菜的不同版本。图片三选一:multipart 文件 image / image_base64 / image_url(含 GPT Actions 的 openaiFileIdRefs)。原图请原样发送,不要压缩或缩放。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeJson"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeMultipart"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "新入库",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveResult"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "已存在(duplicate)或用户已删除不再收回(deleted),均视为成功,不要重试",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/recipes/missing": {
+      "post": {
+        "operationId": "findMissingRecipes",
+        "summary": "批量查询哪些 source_id 尚未收到(用于补漏)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "source_ids"
+                ],
+                "properties": {
+                  "source_ids": {
+                    "type": "array",
+                    "maxItems": 5000,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "missing = 接收方既没有、也没被用户删除过的 source_id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "missing"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "missing": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/ping": {
+      "get": {
+        "operationId": "ping",
+        "summary": "连通与令牌测试",
+        "responses": {
+          "200": {
+            "description": "令牌有效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "service": {
+                      "type": "string"
+                    },
+                    "api_version": {
+                      "type": "string"
+                    },
+                    "dishes": {
+                      "type": "integer"
+                    },
+                    "versions": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/openapi.json": {
+      "get": {
+        "operationId": "getOpenApi",
+        "summary": "本规范(无需令牌)",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OpenAPI 文档"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Authorization: Bearer <令牌>"
+      }
+    },
+    "schemas": {
+      "Ingredient": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "食材名,如「鸡腿」"
+          },
+          "amount": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "用量,如「600g」「2 个」「适量」"
+          }
+        }
+      },
+      "RecipeMeta": {
+        "type": "object",
+        "required": [
+          "dish_name"
+        ],
+        "properties": {
+          "dish_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "菜品名称,只写菜名本身,不带版本后缀"
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 20,
+            "description": "分类,建议:家常炒菜/炖煮红烧/汤羹/主食面点/凉菜/早餐/烘焙甜品/饮品/其他"
+          },
+          "ingredients": {
+            "description": "主要食材及用量。推荐对象数组;也接受字符串数组(\"鸡腿 600g\")或换行/逗号分隔的字符串",
+            "oneOf": [
+              {
+                "type": "array",
+                "maxItems": 60,
+                "items": {
+                  "$ref": "#/components/schemas/Ingredient"
+                }
+              },
+              {
+                "type": "array",
+                "maxItems": 60,
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "generated_at": {
+            "description": "图片生成时间:ISO 8601(建议带时区)或 epoch 秒/毫秒;缺省 = 接收时间",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "conversation_url": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "原始会话链接(http/https)"
+          },
+          "version_note": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "本版与其他版本的差别,如「鸡腿 900g / 少糖」"
+          },
+          "source_id": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "这张图在推送方的唯一标识;幂等与补漏的依据,强烈建议提供"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 20000,
+            "description": "教程全文(可选,用于搜索)"
+          }
+        }
+      },
+      "RecipeJson": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RecipeMeta"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "image_base64": {
+                "type": "string",
+                "description": "原图 Base64,可带 data:image/...;base64, 前缀"
+              },
+              "image_url": {
+                "type": "string",
+                "format": "uri",
+                "description": "可公开下载的 https 原图链接(不得指向内网地址)"
+              },
+              "openaiFileIdRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "GPT Actions 文件引用;取第一张图片的 download_link,并以其 id 作为默认 source_id"
+              }
+            }
+          }
+        ]
+      },
+      "RecipeMultipart": {
+        "type": "object",
+        "required": [
+          "image"
+        ],
+        "properties": {
+          "image": {
+            "type": "string",
+            "format": "binary",
+            "description": "原图文件(PNG/JPEG/WebP,≤40 MB)"
+          },
+          "meta": {
+            "type": "string",
+            "description": "RecipeMeta 的 JSON 字符串;也可以把各字段作为普通表单项"
+          }
+        }
+      },
+      "SaveResult": {
+        "type": "object",
+        "required": [
+          "ok",
+          "status"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "created",
+              "duplicate",
+              "deleted"
+            ]
+          },
+          "dish_id": {
+            "type": "integer"
+          },
+          "version_id": {
+            "type": "integer"
+          },
+          "version_no": {
+            "type": "integer",
+            "description": "该菜内按生成时间排序的版本号(补推旧图后会变化)"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "width": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "ok",
+          "code",
+          "error"
+        ],
+        "properties": {
+          "ok": {
+            "const": false
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "unauthorized",
+              "not_found",
+              "invalid_request",
+              "payload_too_large",
+              "missing_dish_name",
+              "invalid_generated_at",
+              "invalid_conversation_url",
+              "invalid_json",
+              "invalid_multipart",
+              "invalid_meta",
+              "unsupported_content_type",
+              "image_missing",
+              "invalid_base64",
+              "image_unsupported",
+              "image_too_large",
+              "image_url_forbidden",
+              "image_fetch_failed",
+              "store_failed",
+              "forbidden",
+              "internal_error"
+            ]
+          },
+          "error": {
+            "type": "string",
+            "description": "给人看的中文说明"
+          },
+          "retry": {
+            "type": "boolean",
+            "description": "true = 暂时性失败,稍后重试"
+          }
+        }
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "错误",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>电子菜谱</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍳</text></svg>">
+<link rel="stylesheet" href="/static/vendor/photoswipe.css">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="bar">
+  <div class="row">
+    <h1>电子菜谱</h1>
+    <div class="search">
+      <input id="q" type="search" placeholder="搜菜名、食材、分类…" autocomplete="off" enterkeyhint="search">
+    </div>
+    <button id="favBtn" class="icon toggle" title="只看收藏" aria-pressed="false">☆</button>
+    <select id="sort" title="排序">
+      <option value="gen_desc">最新生成</option>
+      <option value="gen_asc">最早生成</option>
+      <option value="sync_desc">最近同步</option>
+      <option value="name">按菜名</option>
+    </select>
+    <button id="menuBtn" class="icon" title="更多">⋯</button>
+  </div>
+  <nav id="cats" class="chips"></nav>
+</header>
+
+<main>
+  <div id="summary" class="summary"></div>
+  <div id="grid" class="grid"></div>
+  <div id="empty" class="empty" hidden></div>
+</main>
+
+<dialog id="detail" class="sheet"></dialog>
+<dialog id="menu" class="sheet small"></dialog>
+<div id="toast" class="toast" hidden></div>
+
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

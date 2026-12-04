@@ -1,0 +1,14 @@
+[project]
+name = "chatgpt-recipe-archive"
+version = "1.0.0"
+description = "Receive pushed recipe tutorial images (original quality), dedupe, group versions, and browse them in Home Assistant."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["pillow>=11"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

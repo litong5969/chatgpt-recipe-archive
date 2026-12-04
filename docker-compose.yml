@@ -1,0 +1,19 @@
+# 最小部署示例。菜谱页 8942 只放内网;接收口 8943 经反代/隧道对外(只转发 /api/v1/)。
+services:
+  caipu:
+    image: ghcr.io/litong5969/chatgpt-recipe-archive:latest
+    # 或本地构建:build: .
+    container_name: caipu
+    restart: unless-stopped
+    ports:
+      - "8942:8942"   # 菜谱页 + 管理 API(内网)
+      - "8943:8943"   # 推送 API
+    volumes:
+      - ./data:/data  # 数据库、原图、缩略图
+    environment:
+      CAIPU_INGEST_TOKEN: "change-me"                       # 必填:推送令牌
+      CAIPU_PUBLIC_BASE: "https://recipes.example.lan"      # 可选:菜谱页地址(通知里的链接)
+      CAIPU_INGEST_BASE: "https://recipes-api.example.com"  # 可选:推送 API 对外地址(OpenAPI servers)
+      # CAIPU_HA_BASE: "http://homeassistant.local:8123"    # 可选:Home Assistant 地址
+      # CAIPU_HA_WEBHOOK_ID: "caipu-push-xxxx"              # 可选:HA webhook id(用于手机通知)
+      TZ: "UTC"

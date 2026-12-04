@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>caipu</Name>
+  <Repository>python:3.12-slim</Repository>
+  <Registry>https://hub.docker.com/_/python</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+  <Support/>
+  <Project>https://github.com/litong5969/chatgpt-recipe-archive</Project>
+  <Overview>电子菜谱(ChatGPT Recipe Archive):接收推送的菜谱教程图(原图 + 菜谱字段),去重归档、按菜归并版本,菜谱页可嵌入 Home Assistant。菜谱页 :8942 只放内网;推送 API :8943 经反代/隧道对外(只转发 /api/v1/)。本模板以 python:3.12-slim 运行 appdata 里的代码:把仓库的 caipu/ 放到 app/,用 pip --target 把 pillow 装进 deps/。也可改用镜像 ghcr.io/litong5969/chatgpt-recipe-archive(去掉 PostArgs 与 PYTHONPATH)。令牌等配置写在 data/secrets.json 或环境变量 CAIPU_*,见 docs/deploy.md。</Overview>
+  <Category>Tools:</Category>
+  <WebUI>http://[IP]:[PORT:8942]/</WebUI>
+  <Icon>https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/mealie.png</Icon>
+  <ExtraParams>--restart=unless-stopped</ExtraParams>
+  <PostArgs>python -m caipu.main</PostArgs>
+  <DateInstalled>DATE_PLACEHOLDER</DateInstalled>
+  <Config Name="菜谱页端口" Target="8942" Default="8942" Mode="tcp" Description="内网菜谱页 + 编辑 API" Type="Port" Display="always" Required="true" Mask="false">8942</Config>
+  <Config Name="接收口端口" Target="8943" Default="8943" Mode="tcp" Description="CF 隧道 caipu-api 入口指向这里,只认 /api/v1/* + Bearer 令牌" Type="Port" Display="always" Required="true" Mask="false">8943</Config>
+  <Config Name="appdata" Target="/caipu" Default="/mnt/user/appdata/caipu" Mode="rw" Description="app/ 代码、deps/ 依赖、data/ 数据库与原图" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/caipu</Config>
+  <Config Name="PYTHONPATH" Target="PYTHONPATH" Default="/caipu/deps:/caipu/app" Mode="" Description="" Type="Variable" Display="advanced" Required="true" Mask="false">/caipu/deps:/caipu/app</Config>
+  <Config Name="CAIPU_DATA" Target="CAIPU_DATA" Default="/caipu/data" Mode="" Description="" Type="Variable" Display="advanced" Required="true" Mask="false">/caipu/data</Config>
+  <Config Name="PYTHONUNBUFFERED" Target="PYTHONUNBUFFERED" Default="1" Mode="" Description="" Type="Variable" Display="advanced" Required="false" Mask="false">1</Config>
+  <Config Name="TZ" Target="TZ" Default="UTC" Mode="" Description="仅影响日志时间" Type="Variable" Display="advanced" Required="false" Mask="false">UTC</Config>
+</Container>
