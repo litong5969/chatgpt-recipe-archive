@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ChatGPT Recipe Archive — 推送接口",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "把一张菜谱教程图(原图)和它的菜谱字段推送到家庭电子菜谱。一次请求一张图。接口幂等:同一 source_id 或同一张图(字节相同)重复推送不会产生重复记录。完整规则见 docs/API.md。",
     "license": {
       "name": "MIT",
@@ -359,8 +359,10 @@
             "enum": [
               "created",
               "duplicate",
-              "deleted"
-            ]
+              "deleted",
+              "superseded"
+            ],
+            "description": "created 新入库;duplicate 已存在;deleted 用户删过不再收回;superseded 已有同批加工成品,原始生成图不单独保存。均视为成功"
           },
           "dish_id": {
             "type": "integer"

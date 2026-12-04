@@ -22,7 +22,7 @@
 - **幂等推送**:同一 `source_id` 或同一张图重复推送不会产生重复记录,推送方可以放心重试;删除过的图留墓碑,不会被重推收回。
 - **菜与版本**:同名菜(规范化后)自动归为不同版本(v1、v2…,按生成时间排序),每版各自记录食材用量与版本说明;页面上可改名合并、拆分、移动、删除。
 - **为厨房平板设计**:搜索(菜名/食材/分类/全文)、分类筛选、收藏、按生成日期排序;PhotoSwipe 全屏缩放、左右切版本、看图时保持亮屏;手机/平板/电脑自适应,深浅色跟随系统。
-- **好接入**:multipart、Base64、图片链接三种传图方式;兼容 GPT Actions 的 `openaiFileIdRefs`;服务直接提供 OpenAPI(`/api/v1/openapi.json`),可在 GPT Actions 里「从 URL 导入」。
+- **好接入**:自带 MCP 端点,ChatGPT 插件可直接把生成的原图交过来;HTTP 推送支持 multipart、Base64、图片链接三种传图方式;服务直接提供 OpenAPI(`/api/v1/openapi.json`),可在 GPT Actions 里「从 URL 导入」。
 - **低维护**:单容器、纯标准库 + Pillow、SQLite;健康检查端点、事件日志页、可选的 HA 手机通知(新菜谱入库 / 异常)。
 
 ## 快速开始
@@ -53,10 +53,16 @@ curl -X POST http://localhost:8943/api/v1/recipes \
 | [caipu/openapi.json](caipu/openapi.json) | 推送 API 的 OpenAPI 3.1 规范 |
 | [docs/deploy.md](docs/deploy.md) | 部署(Docker Compose / Unraid / 裸跑)、配置项、备份 |
 | [docs/home-assistant.md](docs/home-assistant.md) | HA「网页」仪表盘、手机通知自动化、监控 |
+| [integrations/chatgpt-plugin](integrations/chatgpt-plugin/README.md) | ChatGPT 插件(自定义 MCP)接入、项目指令模板、实测结论 |
 
 ## 和 ChatGPT 的关系
 
-本项目**只负责接收端**,不登录、不抓取 ChatGPT。ChatGPT 官方没有提供读取网页端会话或生成图片的 API,自动化抓取也违反其使用条款;因此推荐由推送方主动调用本服务的 API(例如自定义 GPT 的 Actions、或你自己的脚本/自动化)。字段约定里最重要的一条:**`dish_name` 只写菜名本身,版本差别写进 `version_note`**。
+本服务不登录、不抓取 ChatGPT。推荐两种推送方式:
+
+- **ChatGPT 插件(已验证,推荐)**:服务自带 MCP 端点,在 ChatGPT(Plus 即可)里作为「自定义 MCP 服务器」添加为插件,再在项目说明里约定「生成教程图后调用 `save_recipe_image`」。ChatGPT 生成的原图(带 OpenAI C2PA 签名)会被自动交给服务归档;旧会话说一句「补录」即可补历史。见 [integrations/chatgpt-plugin](integrations/chatgpt-plugin/README.md)。
+- **HTTP 推送 API**:任何脚本/自动化都能调用,规则见 [docs/API.md](docs/API.md)。
+
+字段约定里最重要的一条:**`dish_name` 只写菜名本身,版本差别写进 `version_note`**。
 
 ## 安全模型
 

@@ -211,7 +211,9 @@ function verBlock(d, v) {
         h("span", {}, `生成 ${stamp(v.generated_at)}`),
         h("span", {}, `同步 ${stamp(v.synced_at)}`),
         h("span", {}, `${v.width}×${v.height} · ${size(v.bytes)}`),
-        v.origin === "manual" ? h("span", {}, "手动上传") : null),
+        v.origin === "manual" ? h("span", {}, "手动上传") : null,
+        v.provenance === "generated" ? h("span", {}, "原始生成图(含 OpenAI 签名)")
+          : v.provenance === "processed" ? h("span", {}, "加工图(无签名)") : null),
       ingTable(v.ingredients),
       v.notes ? h("p", {}, v.notes) : null,
       h("div", { class: "actions" },

@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS versions(
   notes TEXT NOT NULL DEFAULT '',
   fulltext TEXT NOT NULL DEFAULT '',
   origin TEXT NOT NULL DEFAULT 'push',
+  provenance TEXT NOT NULL DEFAULT 'unknown',
   raw TEXT NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS versions_dish ON versions(dish_id);
@@ -153,9 +154,12 @@ class Store:
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.executescript(SCHEMA)
+        cols = {r[1] for r in self.db.execute("PRAGMA table_info(versions)")}
+        if "provenance" not in cols:  # v1.0 → v1.1 迁移
+            self.db.execute("ALTER TABLE versions ADD COLUMN provenance TEXT NOT NULL DEFAULT 'unknown'")
         # 优先级:环境变量 > data/*.json > 默认值(环境变量便于 docker compose 部署)
         self.secrets = {**self._json_file("secrets.json"), **_env({
-            "ingest_token": "CAIPU_INGEST_TOKEN", "ha_webhook_id": "CAIPU_HA_WEBHOOK_ID"})}
+            "ingest_token": "CAIPU_INGEST_TOKEN", "ha_webhook_id": "CAIPU_HA_WEBHOOK_ID", "mcp_token": "CAIPU_MCP_TOKEN"})}
         self.config = {"ha_base": "", "public_base": "", "ingest_base": "", **self._json_file("config.json"),
                        **_env({"ha_base": "CAIPU_HA_BASE", "public_base": "CAIPU_PUBLIC_BASE",
                                "ingest_base": "CAIPU_INGEST_BASE"})}
@@ -197,7 +201,8 @@ class Store:
             return {"status": "deleted"}
         return None
 
-    def add_version(self, meta: dict, data: bytes, mime: str, width: int, height: int, origin: str = "push") -> dict:
+    def add_version(self, meta: dict, data: bytes, mime: str, width: int, height: int, origin: str = "push",
+                    provenance: str = "unknown") -> dict:
         """meta 已经过 ingest.validate_meta 规范化。返回 {status: created|duplicate|deleted, dish_id, version_id}。"""
         sha = hashlib.sha256(data).hexdigest()
         source_id = meta.get("source_id") or None
@@ -219,11 +224,13 @@ class Store:
                 dish_id = self._ensure_dish(meta["dish_name"], meta.get("category") or "", ts)
                 cur = self.db.execute(
                     "INSERT INTO versions(dish_id,source_id,sha256,file,mime,width,height,bytes,generated_at,synced_at,"
-                    "conversation_url,version_note,ingredients,notes,fulltext,origin,raw) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    "conversation_url,version_note,ingredients,notes,fulltext,origin,provenance,raw) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (dish_id, source_id, sha, rel, mime, width, height, len(data), gen, ts,
                      meta.get("conversation_url", ""), meta.get("version_note", ""),
                      json.dumps(meta.get("ingredients", []), ensure_ascii=False), meta.get("notes", ""),
-                     meta.get("text", ""), origin, json.dumps(meta.get("raw", {}), ensure_ascii=False)[:20000]))
+                     meta.get("text", ""), origin, provenance,
+                     json.dumps(meta.get("raw", {}), ensure_ascii=False)[:20000]))
                 self.db.execute("UPDATE dishes SET updated_at=? WHERE id=?", (ts, dish_id))
                 self.db.execute("COMMIT")
             except Exception:
@@ -345,6 +352,12 @@ class Store:
             self.db.execute("UPDATE versions SET dish_id=? WHERE id=?", (dish_id, version_id))
             self._drop_if_empty(old)
             return dish_id
+
+    def pair_candidates(self, dish_id: int, exclude_id: int, since_iso: str) -> list[dict]:
+        """同一道菜、指定时间之后入库的其他版本(用于「原始生成图 ↔ 加工成品」配对)。"""
+        rows = self.db.execute("SELECT id, width, height, provenance, synced_at FROM versions "
+                               "WHERE dish_id=? AND id<>? AND synced_at>=?", (dish_id, exclude_id, since_iso))
+        return [dict(r) for r in rows]
 
     def delete_version(self, version_id: int) -> None:
         with self.lock:

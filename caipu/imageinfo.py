@@ -59,3 +59,21 @@ def _webp_size(data: bytes) -> tuple[int, int]:
         h = 1 + (((b[3] & 0x0F) << 10) | (b[2] << 2) | ((b[1] & 0xC0) >> 6))
         return w, h
     raise NotAnImage("WebP 文件头无法识别")
+
+
+def has_c2pa(data: bytes, mime: str) -> bool:
+    """是否带 C2PA 内容凭证(OpenAI 生成图自带签名清单;用代码二次保存后通常丢失)。"""
+    if mime == "image/png":
+        i = 8
+        n = len(data)
+        while i + 8 <= n:
+            size = struct.unpack(">I", data[i:i + 4])[0]
+            ctype = data[i + 4:i + 8]
+            if ctype == b"caBX":
+                return True
+            if ctype == b"IEND":
+                return False
+            i += 12 + size
+        return False
+    # JPEG(APP11 JUMBF)/ WebP(C2PA 块):清单里一定有 "c2pa" 标签
+    return b"c2pa" in data[:2 * 1024 * 1024] or b"C2PA" in data[:64]
